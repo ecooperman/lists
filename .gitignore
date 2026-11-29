@@ -4,3 +4,4 @@ __pycache__/
 gifts.db
 gifts.db.bak
 .DS_Store
+.idea/
