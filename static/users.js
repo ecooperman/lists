@@ -1,11 +1,11 @@
 // Users (users.html, administrator only): everyone with an account in Lists, with what
-// they own; add someone, remove (and restore) their access, or delete a removed
-// person's data. The server refuses all of it to anyone else (403).
+// they own, and the one thing only this app can do: delete a removed person's data. Adding,
+// removing and restoring people is the dashboard's Users page (linked from this page).
+// The server refuses all of it to anyone else (403).
 
 const activeEl = document.getElementById("active-users");
 const removedEl = document.getElementById("removed-section");
 const removedList = document.getElementById("removed-users");
-const addEl = document.getElementById("add-user");
 
 const api = (path, method = "GET") => Global.fetchJSON(`/api/admin/users${path}`, { method });
 const plural = (n, word) => `${n} ${word}${n === 1 ? "" : "s"}`;
@@ -34,20 +34,6 @@ async function act(button, request, success) {
   load();
 }
 
-function revoke(u, button) {
-  if (
-    !confirm(
-      `Remove ${u.email}'s access to Lists?\n\nThey won't be able to use it, but nothing of theirs is deleted and you can restore them any time. Other apps are not affected.`
-    )
-  )
-    return;
-  act(button, () => api(`/${u.id}/revoke`, "POST"), `${u.email} can no longer use Lists.`);
-}
-
-function restore(u, button) {
-  act(button, () => api(`/${u.id}/restore`, "POST"), `${u.email} has access again.`);
-}
-
 function destroy(u, button) {
   const owned = [];
   if (u.owned_lists) {
@@ -73,17 +59,10 @@ function card(u) {
   const title = Global.el("div", {}, [Global.el("strong", { text: u.email + " " }), ...badges]);
 
   const actions = [];
-  if (u.status === "active" && !u.is_admin) {
-    const b = Global.el("button", { type: "button", class: "cancel-btn", text: "Remove access" });
-    b.addEventListener("click", () => revoke(u, b));
-    actions.push(b);
-  }
   if (u.status === "removed") {
-    const restoreBtn = Global.el("button", { type: "button", class: "secondary-btn", text: "Restore" });
-    restoreBtn.addEventListener("click", () => restore(u, restoreBtn));
     const del = Global.el("button", { type: "button", class: "danger-btn", text: "Delete account data" });
     del.addEventListener("click", () => destroy(u, del));
-    actions.push(restoreBtn, del);
+    actions.push(del);
   }
   return Global.el("div", { class: "request-card" }, [
     Global.el("div", { class: "request-info" }, [title, Global.el("div", { class: "field-hint", text: describe(u) })]),
@@ -107,56 +86,5 @@ async function load() {
   removedEl.classList.toggle("hidden", removed.length === 0);
   removedList.replaceChildren(...removed.map(card));
 }
-
-// Add someone (the same box as the invite page: not a sign-in field, so password managers stay out).
-(function mountAdd() {
-  const input = Global.el("input", {
-    type: "email",
-    placeholder: "Email address",
-    autocomplete: "off",
-    "data-1p-ignore": "",
-    "data-lpignore": "true",
-    "data-bwignore": "true",
-    "data-form-type": "other",
-    "aria-label": "Email address of someone to let into Lists",
-  });
-  const refreshSuggestions = Global.suggestEmails(input, "/api/admin/users/suggestions");
-  const button = Global.el("button", { type: "button", class: "secondary-btn", text: "Add" });
-  const problem = Global.el("p", { class: "field-hint is-error hidden" });
-  addEl.replaceChildren(Global.el("div", { class: "member-add" }, [input, button]), problem);
-
-  const show = (text) => {
-    problem.textContent = text || "";
-    problem.classList.toggle("hidden", !text);
-  };
-  async function add() {
-    const email = input.value.trim();
-    if (!email) return;
-    show("");
-    button.disabled = true;
-    try {
-      const user = await Global.fetchJSON("/api/admin/users", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ email }),
-      });
-      input.value = "";
-      refreshSuggestions();
-      Global.showMessage(`${user.email} can now sign in to Lists.`, "success");
-      load();
-    } catch (err) {
-      show(err.message);
-    }
-    button.disabled = false;
-  }
-  button.addEventListener("click", add);
-  input.addEventListener("keydown", (e) => {
-    if (e.key === "Enter") {
-      e.preventDefault();
-      add();
-    }
-  });
-  input.addEventListener("input", () => show(""));
-})();
 
 load();

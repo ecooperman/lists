@@ -42,7 +42,11 @@ def _page(request: Request, db: Session, name: str, admin_only: bool = False):
     elif admin_only and not is_admin(user):
         message, heading = "Only the app's administrator can see this page.", "Administrators only"
     else:
-        return templates.TemplateResponse(request, name, {"shared_assets_base": SHARED_ASSETS_BASE})
+        context = {"shared_assets_base": SHARED_ASSETS_BASE}
+        if name == "users.html":
+            home = oidc_login.dashboard_url()  # None when no front door is configured (local dev): the page then just names the dashboard
+            context["dashboard_users_url"] = home + "users.html" if home else None
+        return templates.TemplateResponse(request, name, context)
     return templates.TemplateResponse(
         request,
         "no_access.html",

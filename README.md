@@ -42,15 +42,15 @@ administrators in `ADMIN_EMAILS` always get an account on first sight (and, befo
 `ADMIN_EMAILS` is set in production, the first person in does, taking over the
 pre-accounts data). `GET /api/me` says who you are.
 
-- **Users page** (`/users.html`, administrator only; `GET/POST /api/admin/users`,
-  `POST .../{id}/revoke`, `POST .../{id}/restore`, `DELETE .../{id}`): everyone with
-  an account and what they own. *Add someone* lets them through the Cloudflare gate,
-  gives them an account and emails them (adding a removed person restores them).
-  *Remove access* sets `removed` here only - it never touches Cloudflare, because
-  another app may still want them - and deletes nothing, so *Restore* puts it all
-  back. *Delete account data* is a separate step, offered only for someone already
-  removed: it erases the lists they own (for everyone they were shared with), their
-  items and their links, contacts, categories, link labels, their place on other people's lists and the requests
+- **Users page** (`/users.html`, administrator only): everyone with an account and what they
+  own, and the one thing only this app can do. **Adding, removing and restoring people, and
+  choosing which apps they can use, is the dashboard's Users page** (it drives the routes
+  `GET/POST /api/admin/users` and `POST .../{id}/revoke` here; this page links to it). *Remove
+  access* sets `removed` here only - it never touches Cloudflare, because another app may still
+  want them - and deletes nothing, so restoring puts it all back. *Delete account data* is a
+  separate step on this page, offered only for someone already removed (`DELETE .../{id}`): it
+  erases the lists they own (for everyone they were shared with), their items and their links,
+  contacts, categories, link labels, their place on other people's lists and the requests
   they made, behind a confirmation that spells out the counts. The email row stays,
   removed, so signing in again can't hand them a fresh account. Administrators can't
   be removed or deleted.

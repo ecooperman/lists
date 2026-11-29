@@ -16,20 +16,22 @@
     <div id="page-message" class="page-message hidden"></div>
 
     <section class="section">
-      <h2>Add someone</h2>
-      <p class="field-hint">Lets them into Lists without anyone having asked: they can sign in, get an account here and are emailed how. Adding someone you removed restores them.</p>
-      <div id="add-user"></div>
+      <h2>Add and remove people</h2>
+      <p class="field-hint">Letting someone in, removing them and bringing them back, and choosing which apps each person can use, are all done on the dashboard's Users page, for every app at once. This page shows what each person keeps in Lists, and is where a removed person's data can be deleted for good.</p>
+      {% if dashboard_users_url %}
+      <p><a class="secondary-btn" href="{{ dashboard_users_url }}" data-btn-icon="users">Open the dashboard's Users page</a></p>
+      {% endif %}
     </section>
 
     <section class="section">
       <h2>People with access</h2>
-      <p class="field-hint">Access is per app: removing someone here only stops them using Lists. Their lists stay as they are until you delete the account, and restoring puts everything back.</p>
+      <p class="field-hint">What each person keeps in Lists. Removing someone (on the dashboard) only stops them using Lists: their lists stay as they are until their data is deleted here, and restoring them puts everything back.</p>
       <div id="active-users" class="request-list"></div>
     </section>
 
     <section id="removed-section" class="section hidden">
       <h2>Removed</h2>
-      <p class="field-hint">These people can't sign in to Lists. Deleting an account erases everything they own and can't be undone; the email stays on this list, removed, so they can't get back in with a new account.</p>
+      <p class="field-hint">These people were removed on the dashboard and can't sign in to Lists. To bring one back, restore them there. Deleting an account's data here erases everything they own and can't be undone; the email stays on this list, removed, so they can't get back in with a new account.</p>
       <div id="removed-users" class="request-list"></div>
     </section>
   </main>

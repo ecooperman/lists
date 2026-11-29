@@ -325,6 +325,18 @@ def test_the_users_page_is_for_the_administrator_only(admin, alice):
     assert resp.status_code == 403 and "Administrators only" in resp.text
 
 
+def test_the_users_page_sends_adding_and_removing_to_the_dashboard(admin, monkeypatch):
+    from app import main
+
+    monkeypatch.setattr(main.oidc_login, "dashboard_url", lambda: "https://dashboard.example.org/")
+    html = admin.get("/users.html").text
+    assert 'href="https://dashboard.example.org/users.html"' in html  # the one place people are added, removed and restored
+    assert 'id="add-user"' not in html
+    monkeypatch.setattr(main.oidc_login, "dashboard_url", lambda: None)  # local dev, no front door: no link, page still opens
+    plain = admin.get("/users.html")
+    assert plain.status_code == 200 and "dashboard.example.org" not in plain.text and "dashboard's Users page" in plain.text
+
+
 # --- who counts as able to sign in ---------------------------------------------------------------
 
 
