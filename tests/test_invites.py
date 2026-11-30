@@ -314,7 +314,7 @@ def test_approving_emails_the_new_person_with_how_to_sign_in(alice, admin, sent,
     assert alice.email in subject and "Gifts" in subject
     assert 'gave you access to the list "Gifts" in Lists - you can edit it.' in body
     assert f"{config.PUBLIC_URL}/list.html?id={lst['id']}" in body
-    assert "one-time PIN" in body  # they've never signed in here
+    assert "asked to sign in" in body  # they've never signed in here
     assert f"\n    {NEWBIE}\n" in body  # the address to type on the sign-in page, on its own line
 
 
@@ -337,7 +337,7 @@ def test_adding_someone_who_has_signed_in_emails_them_without_the_pin_text(alice
     assert [to for to, _, _ in emails] == [bob.email]
     body = emails[0][2]
     assert "you can view it" in body and f"list.html?id={lst['id']}" in body
-    assert "one-time PIN" not in body
+    assert "asked to sign in" not in body
 
 
 def test_a_refused_add_sends_no_email(alice, emails):

@@ -100,7 +100,7 @@ pre-accounts data). `GET /api/me` says who you are.
     so push isn't an option): when their invite is approved, and when an owner
     adds someone who already has an account. The message says who gave them
     access, to which list, with a link - and, for someone who hasn't signed in
-    here before, that Cloudflare will email them a one-time PIN. It needs only
+    here before, which email address to sign in with. It needs only
     `SMTP_HOST` + `SMTP_FROM` and is skipped silently without them; a failed
     send is logged (type only) and never undoes the approval. A declined
     request sends nothing.

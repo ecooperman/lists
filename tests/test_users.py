@@ -152,7 +152,7 @@ def test_adding_someone_gives_an_account_and_emails_them(admin, sign_in, emails)
     assert resp.status_code == 200 and resp.json()["email"] == "dana@example.com" and resp.json()["status"] == "active"
     assert dana.get("/api/lists").json() == []
     assert [to for to, _, _ in emails] == ["dana@example.com"]
-    assert "one-time PIN" in emails[0][2]
+    assert "asked to sign in" in emails[0][2]
 
 
 def test_adding_someone_who_already_has_access_is_refused(admin, alice):
