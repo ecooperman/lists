@@ -591,8 +591,7 @@ def get_members(db: Session, list_id: int):
 def get_account(db: Session, email: str):
     """The person with this (already normalized) email if the app has an
     account for them, active or removed. Not the same as being able to sign in
-    now - see signin.py's can_sign_in, which also looks at the status and asks
-    Cloudflare."""
+    now - see signin.py's can_sign_in, which also looks at the status."""
     if email == LEGACY_OWNER_EMAIL:
         return None
     return get_user_by_email(db, email)

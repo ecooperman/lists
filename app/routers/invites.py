@@ -3,8 +3,6 @@ from typing import List
 from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException
 from sqlalchemy.orm import Session
 
-from shared_python import cloudflare
-
 from .. import config, crud, models, notify, schemas
 from ..auth import current_user, is_admin, require_admin
 from ..deps import get_db
@@ -18,25 +16,9 @@ router = APIRouter(prefix="/api/admin/invites", tags=["invites"])
 app_router = APIRouter(prefix="/api/app-invites", tags=["invites"])
 
 
-def let_through_gate(email: str) -> None:
-    """Add the email to Cloudflare's allowed group (so they can reach the app
-    at all), turning each way that can fail into an error the administrator sees."""
-    try:
-        cloudflare.allow_email(email)
-    except cloudflare.NotConfigured as exc:
-        raise HTTPException(status_code=503, detail=str(exc))
-    except cloudflare.SeatCapReached as exc:
-        raise HTTPException(status_code=409, detail=str(exc))
-    except cloudflare.CloudflareError as exc:
-        raise HTTPException(status_code=502, detail=str(exc))
-
-
 def approve(db: Session, invite: models.Invite, background: BackgroundTasks) -> models.Invite:
-    """Let the person through Cloudflare's login gate, then put them on the
-    list, then tell them by email. The Cloudflare step goes first: if it fails
-    the request stays waiting, so nobody is recorded as let in who still can't
-    sign in."""
-    let_through_gate(invite.email)
+    """Give the person an account and put them on the list, then tell them by
+    email."""
     granted = crud.grant_invite(db, invite)
     if granted.for_app:
         # Nothing was shared: they are simply let in, and told how to sign in.

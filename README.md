@@ -31,8 +31,8 @@ install; see below for how schema changes are handled from here on.
 
 There is no sign-in form. Cloudflare Access already authenticates everyone
 before a request reaches the app and tells it who it was, so the app just
-reads that email (`app/auth.py`). Passing the gate is not enough to use the
-app, though: Cloudflare's allowed group is shared with the other apps, so each
+reads that email (`app/auth.py`). Being signed in is not enough to use the
+app, though: the sign-in is shared with the other apps, so each
 app decides for itself who is **enabled**. A person has a row in `users` with
 `status` `active` (enabled) or `removed`; anyone with no row, or a removed one, gets
 a 403 explaining that (and the HTML pages show a plain "no access" page with a Log
@@ -70,13 +70,10 @@ pre-accounts data). `GET /api/me` says who you are.
   show who else uses the apps
   (`GET/POST /api/lists/{id}/members`, `PATCH/DELETE .../members/{user_id}`).
   Only someone who can use the app *right now* can be added: they need an active
-  account here, and Cloudflare is asked (read-only) that they are still in the
-  Invitees group (or an administrator). Being in the group for another app isn't
-  enough. Anyone else is a 404 ("That person can't sign in yet"), which the page
+  account here. Having an account in another app isn't enough. Anyone else is a 404
+  ("That person can't sign in yet"), which the page
   turns into an offer to request an invite; someone the administrator removed is a
-  409 saying only the administrator can restore them. If Cloudflare can't be asked
-  it's a 502, and with Cloudflare unconfigured (local development) the account is
-  all there is to go on.
+  409 saying only the administrator can restore them.
 - **Inviting someone to the app itself:** anyone signed in can ask for a person with no account to be let in, without sharing anything
   (the **Invites** page, for everyone; `GET/POST /api/app-invites`, `DELETE /api/app-invites/{id}`). It uses the same allowance,
   administrator approval and Cloudflare step as a list invite, but approving only lets them in and gives them an account (they are
@@ -89,18 +86,13 @@ pre-accounts data). `GET /api/me` says who you are.
   .../invites/{invite_id}` to withdraw a waiting one). It sits waiting until an
   administrator (anyone in `ADMIN_EMAILS`) approves it on the **Invites** page
   (`/invites.html`, `GET /api/admin/invites`, `POST .../{id}/approve` or
-  `.../decline`): approving adds the email to the Cloudflare Access group that
-  lets people through the login gate (`shared_python.cloudflare` (the shared-python package)) and puts them on the
+  `.../decline`): approving gives the person an account and puts them on the
   list, so it's already there when they first sign in. Details:
   - Each person may ask for `INVITES_PER_USER` different people (default 5;
     administrators are unlimited and their own requests are approved at once).
     A request counts until the person withdraws it while it's waiting - being
     declined or approved doesn't give the invite back, and neither does
     deleting the list.
-  - Approval refuses (the request stays waiting) if Cloudflare isn't set up
-    (production only; locally the Cloudflare step is skipped), refuses the
-    change, or the group already holds `ACCESS_SEAT_CAP` emails (default 50,
-    Cloudflare's free limit).
   - The administrator is told about each new request over whichever channels
     are configured (`app/notify.py`): ntfy, Pushover and email, any combination.
     A channel that fails never fails the request.
@@ -113,8 +105,7 @@ pre-accounts data). `GET /api/me` says who you are.
     send is logged (type only) and never undoes the approval. A declined
     request sends nothing.
   - Settings, all in `/etc/personal-apps/shared.env` (see `DEPLOYMENT.md`):
-    `CF_API_TOKEN`, `CF_ACCOUNT_ID`, `CF_INVITEES_GROUP_ID`, `INVITES_PER_USER`,
-    `ACCESS_SEAT_CAP`; `NTFY_TOPIC` (+ `NTFY_SERVER`, `NTFY_TOKEN`);
+    `INVITES_PER_USER`; `NTFY_TOPIC` (+ `NTFY_SERVER`, `NTFY_TOKEN`);
     `PUSHOVER_APP_TOKEN` + `PUSHOVER_USER_KEY`; `SMTP_HOST`, `SMTP_PORT`,
     `SMTP_USERNAME`, `SMTP_PASSWORD`, `SMTP_FROM` + `NOTIFY_EMAIL`.
 - **Each person arranges lists themselves:** a list's position on your index and

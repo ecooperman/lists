@@ -2,10 +2,9 @@
 import re
 
 from fastapi import HTTPException
-from shared_python import cloudflare
 from sqlalchemy.orm import Session
 
-from . import config, crud, models
+from . import crud, models
 
 _EMAIL = re.compile(r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
 
@@ -30,15 +29,7 @@ def refuse_if_removed(db: Session, email: str) -> None:
 
 def can_sign_in(db: Session, email: str) -> bool:
     """Whether this person can use the app right now: they have an active
-    account here (an administrator let them in) and Cloudflare still lets them
-    through the login gate. Having passed the gate for some other app doesn't
-    count - the account is per app. With Cloudflare unconfigured (local
-    development) the account is all there is to go on."""
+    account here (an administrator let them in). Being able to sign in to some
+    other app doesn't count - the account is per app."""
     account = crud.get_account(db, email)
-    if account is None or account.status != models.USER_ACTIVE:
-        return False
-    try:
-        let_in = cloudflare.is_let_in(email, config.ADMIN_EMAILS)
-    except cloudflare.CloudflareError as exc:
-        raise HTTPException(status_code=502, detail=str(exc))
-    return True if let_in is None else let_in
+    return account is not None and account.status == models.USER_ACTIVE

@@ -1,24 +1,15 @@
 """Invites to the app itself (not to one list): anyone asks for a person with no
 account to be let in, the administrator decides, and approving only lets them in
-(they get an account, with nothing shared yet). The Cloudflare call and the
-notifications are stubbed here; what matters is who may ask and decide, the shared
-allowance, and what each outcome leaves behind."""
+(they get an account, with nothing shared yet). The notifications are stubbed here; what
+matters is who may ask and decide, the shared allowance, and what each outcome leaves behind."""
 import pytest
-from shared_python import cloudflare, notify
+from shared_python import notify
 from sqlalchemy.exc import IntegrityError
 
 from app import config, models
 from tests.test_access import make_list, share
 
 NEWBIE = "newbie@example.com"
-
-
-@pytest.fixture()
-def allowed(monkeypatch):
-    """Stand-in for Cloudflare: the emails that were let through the gate."""
-    emails = []
-    monkeypatch.setattr(cloudflare, "allow_email", emails.append)
-    return emails
 
 
 @pytest.fixture()
@@ -48,16 +39,15 @@ def ask_on_list(person, list_id, email=NEWBIE, role="edit"):
 # --- asking ----------------------------------------------------------------------
 
 
-def test_asking_waits_for_approval_and_shows_in_the_administrators_queue(alice, admin, allowed, alerts):
+def test_asking_waits_for_approval_and_shows_in_the_administrators_queue(alice, admin, alerts):
     resp = ask(alice, "  NewBie@Example.com ")
     assert resp.status_code == 200 and resp.json()["email"] == NEWBIE and resp.json()["status"] == "pending"
-    assert allowed == []  # nobody is let through until the administrator says so
     assert admin.get("/api/me").json()["pending_invites"] == 1
     waiting = admin.get("/api/admin/invites").json()
     assert [(w["email"], w["for_app"], w["invited_by_email"], w["list_name"]) for w in waiting] == [(NEWBIE, True, alice.email, None)]
 
 
-def test_the_administrator_is_told_without_an_access_level(alice, admin, allowed, alerts):
+def test_the_administrator_is_told_without_an_access_level(alice, admin, alerts):
     ask(alice)
     assert len(alerts) == 1
     title, message, link = alerts[0]
@@ -65,7 +55,7 @@ def test_the_administrator_is_told_without_an_access_level(alice, admin, allowed
     assert "(can" not in message and link.endswith("/invites.html")
 
 
-def test_a_failing_alert_doesnt_fail_the_request(alice, allowed, monkeypatch):
+def test_a_failing_alert_doesnt_fail_the_request(alice, monkeypatch):
     def broken(title, message, link):
         raise RuntimeError("push service is down")
 
@@ -73,10 +63,10 @@ def test_a_failing_alert_doesnt_fail_the_request(alice, allowed, monkeypatch):
     assert ask(alice).status_code == 200
 
 
-def test_an_administrators_own_request_is_approved_straight_away(admin, allowed, alerts, emailed, db):
+def test_an_administrators_own_request_is_approved_straight_away(admin, alerts, emailed, db):
     resp = ask(admin)
     assert resp.status_code == 200 and resp.json()["status"] == "approved"
-    assert allowed == [NEWBIE] and alerts == []
+    assert alerts == []
     assert db.query(models.User).filter_by(email=NEWBIE).count() == 1
     assert emailed and emailed[0][0] == NEWBIE and "invited you to" in emailed[0][1]
 
@@ -86,27 +76,27 @@ def test_a_bad_address_is_refused(alice):
 
 
 def test_someone_who_can_already_sign_in_is_not_invited(alice, bob):
-    bob.get("/api/me")  # an account exists, and with no Cloudflare to ask that is what counts
+    bob.get("/api/me")  # an account exists, and that is what counts
     resp = ask(alice, bob.email)
     assert resp.status_code == 409 and "already sign in" in resp.json()["detail"]
     assert alice.get("/api/app-invites").json() == []
 
 
-def test_a_repeat_request_is_refused_whoever_makes_it(alice, bob, allowed, alerts):
+def test_a_repeat_request_is_refused_whoever_makes_it(alice, bob, alerts):
     assert ask(alice).status_code == 200
     again = ask(bob)
     assert again.status_code == 409 and "already waiting" in again.json()["detail"]
     assert ask(alice, NEWBIE.upper()).status_code == 409
 
 
-def test_a_declined_person_cant_be_asked_for_again(alice, bob, admin, allowed, alerts):
+def test_a_declined_person_cant_be_asked_for_again(alice, bob, admin, alerts):
     invite = ask(alice).json()
     admin.post(f"/api/admin/invites/{invite['id']}/decline")
     resp = ask(bob)
     assert resp.status_code == 409 and "declined" in resp.json()["detail"]
 
 
-def test_an_app_invite_and_an_invite_to_a_list_for_the_same_person_are_separate(alice, bob, allowed, alerts):
+def test_an_app_invite_and_an_invite_to_a_list_for_the_same_person_are_separate(alice, bob, alerts):
     thing = make_list(alice)
     assert ask_on_list(alice, thing["id"]).status_code == 200
     assert ask(bob).status_code == 200  # a different kind of request, not a duplicate
@@ -135,7 +125,7 @@ def test_invites_to_a_deleted_list_dont_collide_with_each_other(db, alice):
 # --- the allowance ----------------------------------------------------------------
 
 
-def test_the_allowance_is_shared_with_invites_to_a_list(alice, admin, allowed, alerts, monkeypatch):
+def test_the_allowance_is_shared_with_invites_to_a_list(alice, admin, alerts, monkeypatch):
     monkeypatch.setattr(config, "INVITES_PER_USER", 2)
     thing = make_list(alice)
     assert ask_on_list(alice, thing["id"], "a@example.com").status_code == 200
@@ -146,7 +136,7 @@ def test_the_allowance_is_shared_with_invites_to_a_list(alice, admin, allowed, a
     assert admin.get("/api/me").json()["invites_left"] is None
 
 
-def test_withdrawing_a_waiting_request_gives_the_invite_back(alice, allowed, alerts):
+def test_withdrawing_a_waiting_request_gives_the_invite_back(alice, alerts):
     invite = ask(alice).json()
     left = alice.get("/api/me").json()["invites_left"]
     assert alice.delete(f"/api/app-invites/{invite['id']}").status_code == 200
@@ -154,7 +144,7 @@ def test_withdrawing_a_waiting_request_gives_the_invite_back(alice, allowed, ale
     assert alice.get("/api/app-invites").json() == []
 
 
-def test_only_your_own_waiting_app_requests_can_be_withdrawn(alice, bob, admin, allowed, alerts):
+def test_only_your_own_waiting_app_requests_can_be_withdrawn(alice, bob, admin, alerts):
     invite = ask(alice).json()
     assert bob.delete(f"/api/app-invites/{invite['id']}").status_code == 404
     on_list = ask_on_list(alice, make_list(alice)["id"], "other@example.com").json()
@@ -163,7 +153,7 @@ def test_only_your_own_waiting_app_requests_can_be_withdrawn(alice, bob, admin, 
     assert alice.delete(f"/api/app-invites/{invite['id']}").status_code == 409  # decided: too late
 
 
-def test_people_see_only_their_own_app_requests_and_never_a_lists(alice, bob, allowed, alerts):
+def test_people_see_only_their_own_app_requests_and_never_a_lists(alice, bob, alerts):
     ask(alice)
     ask_on_list(alice, make_list(alice)["id"], "other@example.com")
     assert [i["email"] for i in alice.get("/api/app-invites").json()] == [NEWBIE]
@@ -175,11 +165,10 @@ def test_people_see_only_their_own_app_requests_and_never_a_lists(alice, bob, al
 # --- the administrator decides -----------------------------------------------------
 
 
-def test_approving_lets_them_in_with_an_account_but_nothing_shared(alice, admin, sign_in, allowed, alerts, emailed, db):
+def test_approving_lets_them_in_with_an_account_but_nothing_shared(alice, admin, sign_in, alerts, emailed, db):
     invite = ask(alice).json()
     resp = admin.post(f"/api/admin/invites/{invite['id']}/approve")
     assert resp.status_code == 200 and resp.json()["status"] == "approved" and resp.json()["for_app"] is True
-    assert allowed == [NEWBIE]
     assert db.query(models.User).filter_by(email=NEWBIE).count() == 1
     to, subject, body = emailed[0]
     assert to == NEWBIE and alice.email in subject and "invited you to" in subject and NEWBIE in body
@@ -188,26 +177,14 @@ def test_approving_lets_them_in_with_an_account_but_nothing_shared(alice, admin,
     assert newcomer.post("/api/lists", {"name": "Mine"}).status_code == 200
 
 
-def test_if_cloudflare_refuses_the_request_stays_waiting(alice, admin, monkeypatch, alerts, db):
-    def refuse(email):
-        raise cloudflare.SeatCapReached("The Access group is full (50 people).")
-
-    monkeypatch.setattr(cloudflare, "allow_email", refuse)
-    invite = ask(alice).json()
-    resp = admin.post(f"/api/admin/invites/{invite['id']}/approve")
-    assert resp.status_code == 409 and "full" in resp.json()["detail"]
-    assert db.query(models.Invite).one().status == models.INVITE_PENDING
-    assert db.query(models.User).filter_by(email=NEWBIE).count() == 0
-
-
-def test_declining_emails_nobody_and_leaves_no_account(alice, admin, allowed, alerts, emailed, db):
+def test_declining_emails_nobody_and_leaves_no_account(alice, admin, alerts, emailed, db):
     invite = ask(alice).json()
     assert admin.post(f"/api/admin/invites/{invite['id']}/decline").json()["status"] == "declined"
-    assert emailed == [] and allowed == []
+    assert emailed == []
     assert db.query(models.User).filter_by(email=NEWBIE).count() == 0
 
 
-def test_only_the_administrator_decides_app_requests(alice, bob, admin, allowed, alerts):
+def test_only_the_administrator_decides_app_requests(alice, bob, admin, alerts):
     invite = ask(alice).json()
     for person in (alice, bob):
         assert person.post(f"/api/admin/invites/{invite['id']}/approve").status_code == 403
@@ -221,7 +198,7 @@ def decline(admin, invite):
     return admin.post(f"/api/admin/invites/{invite['id']}/decline")
 
 
-def test_the_administrator_sees_declined_requests_of_every_kind_and_only_those(alice, admin, allowed, alerts):
+def test_the_administrator_sees_declined_requests_of_every_kind_and_only_those(alice, admin, alerts):
     thing = make_list(alice)
     app_invite = ask(alice, "app@example.com").json()
     on_thing = ask_on_list(alice, thing["id"], "thing@example.com").json()
@@ -237,7 +214,7 @@ def test_the_administrator_sees_declined_requests_of_every_kind_and_only_those(a
     assert all(d["invited_by_email"] == alice.email and d["decided_at"] and d["status"] == "declined" for d in declined)
 
 
-def test_only_the_administrator_sees_or_allows_again_declined_requests(alice, bob, admin, allowed, alerts):
+def test_only_the_administrator_sees_or_allows_again_declined_requests(alice, bob, admin, alerts):
     invite = ask(alice).json()
     decline(admin, invite)
     for person in (alice, bob):
@@ -246,7 +223,7 @@ def test_only_the_administrator_sees_or_allows_again_declined_requests(alice, bo
     assert len(admin.get("/api/admin/invites/declined").json()) == 1  # nothing was removed
 
 
-def test_allowing_again_lets_the_person_be_asked_for_and_gives_the_invite_back(alice, bob, admin, allowed, alerts):
+def test_allowing_again_lets_the_person_be_asked_for_and_gives_the_invite_back(alice, bob, admin, alerts):
     invite = ask(alice).json()
     left = alice.get("/api/me").json()["invites_left"]
     decline(admin, invite)
@@ -257,7 +234,7 @@ def test_allowing_again_lets_the_person_be_asked_for_and_gives_the_invite_back(a
     assert ask(bob).status_code == 200  # anyone may ask again now
 
 
-def test_a_declined_invite_to_a_list_can_be_allowed_again_too(alice, admin, allowed, alerts):
+def test_a_declined_invite_to_a_list_can_be_allowed_again_too(alice, admin, alerts):
     thing = make_list(alice)
     invite = ask_on_list(alice, thing["id"]).json()
     decline(admin, invite)
@@ -266,7 +243,7 @@ def test_a_declined_invite_to_a_list_can_be_allowed_again_too(alice, admin, allo
     assert ask_on_list(alice, thing["id"]).status_code == 200
 
 
-def test_only_a_declined_request_can_be_allowed_again(alice, admin, allowed, alerts, db):
+def test_only_a_declined_request_can_be_allowed_again(alice, admin, alerts, db):
     waiting = ask(alice).json()
     assert admin.post(f"/api/admin/invites/{waiting['id']}/reinstate").status_code == 409
     assert admin.post("/api/admin/invites/999/reinstate").status_code == 404

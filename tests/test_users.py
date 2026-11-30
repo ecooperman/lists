@@ -1,27 +1,19 @@
 """Who may use the app: an account here is something the administrator grants
-(approving an invite or adding someone), not something anyone who passes
-Cloudflare's shared login gate gets by turning up. These cover the Users page's
+(approving an invite or adding someone), not something anyone who is merely
+signed in gets by turning up. These cover the Users page's
 add / remove / restore / delete and what each leaves behind."""
 import sqlite3
 
 import pytest
 from sqlalchemy import text
 
-from shared_python import cloudflare, notify
+from shared_python import notify
 
 from app import models
 from app.database import engine
 from tests.test_access import make_item, make_list, share
 
 URL = "/api/admin/users"
-
-
-@pytest.fixture()
-def allowed(monkeypatch):
-    """Stand-in for Cloudflare: the emails that were let through the gate."""
-    emails = []
-    monkeypatch.setattr(cloudflare, "allow_email", emails.append)
-    return emails
 
 
 @pytest.fixture()
@@ -104,13 +96,6 @@ def test_a_removed_person_cant_use_anything_but_keeps_their_data(admin, alice, b
     assert [l["name"] for l in bob.get("/api/lists").json()] == ["Gifts"]
 
 
-def test_revoking_here_doesnt_touch_cloudflare(admin, alice, allowed, monkeypatch):
-    calls = []
-    monkeypatch.setattr(cloudflare, "allow_email", lambda e: calls.append(e))
-    admin.post(f"{URL}/{user_id(admin, alice.email)}/revoke")
-    assert calls == []  # another app may still need the person at the gate
-
-
 def test_the_administrator_cant_be_removed_or_deleted(admin, db):
     admin.get("/api/me")
     me = user_id(admin, admin.email)
@@ -142,7 +127,7 @@ def test_you_cant_share_with_or_invite_someone_who_was_removed(admin, alice, bob
         assert resp.status_code == 409 and "removed" in resp.json()["detail"] and bob.email in resp.json()["detail"]
 
 
-def test_an_approved_invite_for_a_removed_person_switches_them_back_on(admin, alice, bob, allowed, monkeypatch):
+def test_an_approved_invite_for_a_removed_person_switches_them_back_on(admin, alice, bob, monkeypatch):
     # An invite that was waiting when they were removed: approving it is the administrator's decision.
     from app import crud
     from app.database import SessionLocal
@@ -159,55 +144,31 @@ def test_an_approved_invite_for_a_removed_person_switches_them_back_on(admin, al
 # --- adding and restoring --------------------------------------------------------------
 
 
-def test_adding_someone_lets_them_through_the_gate_gives_an_account_and_emails_them(admin, sign_in, allowed, emails):
+def test_adding_someone_gives_an_account_and_emails_them(admin, sign_in, emails):
     dana = sign_in("dana@example.com", enabled=False)
     assert dana.get("/api/lists").status_code == 403
 
     resp = admin.post(URL, {"email": "  Dana@Example.com "})
     assert resp.status_code == 200 and resp.json()["email"] == "dana@example.com" and resp.json()["status"] == "active"
-    assert allowed == ["dana@example.com"]
     assert dana.get("/api/lists").json() == []
     assert [to for to, _, _ in emails] == ["dana@example.com"]
     assert "one-time PIN" in emails[0][2]
 
 
-def test_adding_someone_who_already_has_access_is_refused(admin, alice, allowed):
+def test_adding_someone_who_already_has_access_is_refused(admin, alice):
     resp = admin.post(URL, {"email": alice.email})
     assert resp.status_code == 409 and alice.email in resp.json()["detail"]
-    assert allowed == []
 
 
-def test_adding_a_removed_person_restores_them_with_their_data(admin, alice, allowed):
+def test_adding_a_removed_person_restores_them_with_their_data(admin, alice):
     make_list(alice, "Gifts")
     admin.post(f"{URL}/{user_id(admin, alice.email)}/revoke")
     assert admin.post(URL, {"email": alice.email}).json()["status"] == "active"
     assert [l["name"] for l in alice.get("/api/lists").json()] == ["Gifts"]
 
 
-def test_adding_rejects_things_that_are_not_emails(admin, allowed):
+def test_adding_rejects_things_that_are_not_emails(admin):
     assert admin.post(URL, {"email": "nope"}).status_code in (400, 422)
-    assert allowed == []
-
-
-@pytest.mark.parametrize(
-    "error, status",
-    [
-        (cloudflare.NotConfigured("off"), 503),
-        (cloudflare.SeatCapReached("full"), 409),
-        (cloudflare.CloudflareError("down"), 502),
-    ],
-)
-def test_if_cloudflare_cant_do_it_nobody_is_added_or_restored(admin, alice, sign_in, monkeypatch, error, status):
-    def fail(email):
-        raise error
-
-    monkeypatch.setattr(cloudflare, "allow_email", fail)
-    assert admin.post(URL, {"email": "dana@example.com"}).status_code == status
-    assert user_row(admin, "dana@example.com") is None
-
-    admin.post(f"{URL}/{user_id(admin, alice.email)}/revoke")
-    assert admin.post(f"{URL}/{user_id(admin, alice.email)}/restore").status_code == status
-    assert user_row(admin, alice.email)["status"] == "removed"
 
 
 # --- deleting ---------------------------------------------------------------------------
@@ -220,7 +181,7 @@ def test_deleting_needs_the_person_removed_first(admin, alice):
     assert user_row(admin, alice.email)["owned_lists"] == 1
 
 
-def test_deleting_erases_what_they_own_and_keeps_a_removed_account(admin, alice, bob, carol, allowed, db):
+def test_deleting_erases_what_they_own_and_keeps_a_removed_account(admin, alice, bob, carol, db):
     mine = make_list(alice, "Alice's")
     make_item(alice, mine["id"])
     share(alice, mine["id"], bob, "view")
@@ -274,7 +235,7 @@ def test_deleting_removes_a_locked_list_too(admin, alice):
     assert user_row(admin, alice.email)["owned_lists"] == 0
 
 
-def test_people_the_deleted_person_let_in_keep_their_accounts(admin, alice, allowed, sign_in, db):
+def test_people_the_deleted_person_let_in_keep_their_accounts(admin, alice, sign_in, db):
     alice.post("/api/app-invites", {"email": "dana@example.com"})
     invite = admin.get("/api/admin/invites").json()[0]
     admin.post(f"/api/admin/invites/{invite['id']}/approve")

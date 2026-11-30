@@ -425,7 +425,7 @@ def test_adding_someone_already_on_the_list_says_so(alice, bob):
     lst = make_list(alice)
     share(alice, lst["id"], bob, "edit")
 
-    # Typing your own address is the likeliest slip - and it isn't about Cloudflare at all.
+    # Typing your own address is the likeliest slip.
     mine = alice.post(f"/api/lists/{lst['id']}/members", {"email": alice.email, "role": "view"})
     assert mine.status_code == 409
     assert "That's you" in mine.json()["detail"]
@@ -434,18 +434,6 @@ def test_adding_someone_already_on_the_list_says_so(alice, bob):
     assert again.status_code == 409
     detail = again.json()["detail"]
     assert bob.email in detail and "already on this list" in detail and "can edit" in detail
-
-
-def test_someone_on_the_list_is_reported_even_if_cloudflare_no_longer_lets_them_in(alice, bob, monkeypatch):
-    from shared_python import cloudflare
-
-    lst = make_list(alice)
-    share(alice, lst["id"], bob, "view")
-    monkeypatch.setattr(cloudflare, "is_let_in", lambda email, admin_emails=(): False)
-    resp = alice.post(f"/api/lists/{lst['id']}/members", {"email": bob.email, "role": "edit"})
-    # Not "can't sign in yet", which would offer to invite someone already here.
-    assert resp.status_code == 409
-    assert "already on this list" in resp.json()["detail"]
 
 
 def test_a_category_can_be_made_from_just_a_name(alice):

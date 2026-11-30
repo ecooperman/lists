@@ -8,13 +8,10 @@ from .. import crud, models, notify, schemas
 from ..auth import is_admin, require_admin
 from ..deps import get_db
 from ..signin import valid_email
-from .invites import let_through_gate
 
 # The administrator's list of everyone with an account in this app: who is
 # enabled, who was removed, and adding, removing, restoring and deleting people.
-# Access is per app: this decides who may use Lists, whatever Cloudflare's
-# shared login gate lets through (and it never touches that gate - another
-# app may still want the person).
+# Access is per app: this decides who may use Lists, whatever the other apps allow.
 router = APIRouter(prefix="/api/admin/users", tags=["users"])
 
 
@@ -50,14 +47,12 @@ def add_user(
     db: Session = Depends(get_db),
     notify_them: bool = Query(True, alias="notify"),
 ):
-    """Let someone into the app without anyone having asked: they pass
-    Cloudflare's login gate, get an active account, and are emailed how to
-    sign in. Adding a removed person restores them."""
+    """Let someone into the app without anyone having asked: they get an active
+    account and are emailed how to sign in. Adding a removed person restores them."""
     email = valid_email(body.email)
     existing = crud.get_account(db, email)
     if existing is not None and existing.status == models.USER_ACTIVE:
         raise HTTPException(status_code=409, detail=f"{email} already has access.")
-    let_through_gate(email)
     user = crud.enable_user(db, email)
     if notify_them:  # the dashboard's Users page sends one email for all the apps instead
         background.add_task(notify.tell_let_in, email, admin.email)
@@ -79,8 +74,6 @@ def revoke_user(user_id: int, admin: models.User = Depends(require_admin), db: S
 def restore_user(user_id: int, admin: models.User = Depends(require_admin), db: Session = Depends(get_db)):
     """Give a removed person their access (and everything they had) back."""
     user = _person(db, user_id)
-    # Their place at Cloudflare's gate never changed, but make sure it is still there.
-    let_through_gate(user.email)
     crud.set_user_status(db, user, models.USER_ACTIVE)
     return _overview_of(db, user.id)
 

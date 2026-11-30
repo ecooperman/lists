@@ -36,10 +36,9 @@ USER_REMOVED = "removed"
 
 class User(Base):
     """Someone the administrator has enabled in this app (by approving an
-    invite or adding them on the Users page) - passing Cloudflare's login gate
-    is not enough, because the gate is shared with other apps. The email comes
-    from what Cloudflare Access vouches for; there is no password or sign-up
-    form (see app/auth.py). A removed person keeps their row (so signing in
+    invite or adding them on the Users page) - being signed in is not enough, because
+    the sign-in is shared with the other apps. The email comes from what the sign-in
+    vouches for; there is no password or sign-up form (see app/auth.py). A removed person keeps their row (so signing in
     again can't quietly give them a fresh account) but can't use the app."""
 
     __tablename__ = "users"

@@ -53,9 +53,7 @@ def _int_env(name: str, default: int) -> int:
 
 # --- letting new people in (see app/routers/invites.py) ----------------------
 # A list's owner can ask for someone who has no account yet to be let in; an
-# administrator approves each request, which adds the email to the Cloudflare
-# Access group that lets people through the login gate. These settings live in
-# the shared secrets file (/etc/personal-apps/shared.env, see DEPLOYMENT.md).
+# administrator approves each request, which gives the person an account.
 #
 # How many people each person may ask for (administrators are unlimited). Every
 # request counts unless the person cancels it while it's still waiting.
