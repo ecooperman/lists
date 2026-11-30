@@ -237,6 +237,11 @@ class Item(Base):
 
     done = Column(Boolean, nullable=False, default=False)
     done_at = Column(DateTime, nullable=True)
+    # Who added the item and who last checked it off (a collaborator can do either on someone else's
+    # list). Only the usage stats read them; NULL on items from before they were recorded, which the
+    # stats count as the list's owner's.
+    created_by_id = Column(Integer, ForeignKey("users.id"), nullable=True)
+    done_by_id = Column(Integer, ForeignKey("users.id"), nullable=True)
     # 0-100, how far along a not-yet-done item is. Independent of `done`:
     # checking an item off doesn't touch it (the UI just stops drawing it).
     progress = Column(Integer, nullable=False, default=0)

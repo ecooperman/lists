@@ -887,9 +887,10 @@ def _links_from(links) -> list:
     return [models.ItemLink(label=link.label, url=link.url, position=position) for position, link in enumerate(links)]
 
 
-def create_item(db: Session, list_id: int, item: schemas.ItemCreate):
+def create_item(db: Session, list_id: int, item: schemas.ItemCreate, user: models.User):
     db_item = models.Item(
         list_id=list_id,
+        created_by_id=user.id,
         sort_order=_next_sort_order(db, list_id),
         links=_links_from(item.links),
         **item.model_dump(exclude={"links"}),
@@ -900,10 +901,10 @@ def create_item(db: Session, list_id: int, item: schemas.ItemCreate):
     return db_item
 
 
-def create_items(db: Session, list_id: int, names) -> list:
+def create_items(db: Session, list_id: int, names, user: models.User) -> list:
     """Create several items in one commit, one per name, appended in order."""
     first = _next_sort_order(db, list_id)
-    db_items = [models.Item(list_id=list_id, name=name, sort_order=first + i) for i, name in enumerate(names)]
+    db_items = [models.Item(list_id=list_id, name=name, sort_order=first + i, created_by_id=user.id) for i, name in enumerate(names)]
     db.add_all(db_items)
     db.commit()
     for db_item in db_items:
@@ -928,7 +929,7 @@ def reorder_items(db: Session, list_id: int, item_ids) -> bool:
     return True
 
 
-def update_item(db: Session, db_item: models.Item, updates: schemas.ItemUpdate):
+def update_item(db: Session, db_item: models.Item, updates: schemas.ItemUpdate, user: models.User):
     fields = updates.model_dump(exclude_unset=True)
     if "links" in fields:
         fields.pop("links")
@@ -950,6 +951,7 @@ def update_item(db: Session, db_item: models.Item, updates: schemas.ItemUpdate):
         # Track when an item was checked off so the UI can show it, and
         # clear it again if someone un-checks the box.
         db_item.done_at = datetime.utcnow() if fields["done"] else None
+        db_item.done_by_id = user.id if fields["done"] else None
     if "list_id" in fields and fields["list_id"] != db_item.list_id:
         # Moved to another list: land at the end of it. A recipient has to
         # come from the new list's owner's contacts, so one that doesn't

@@ -39,7 +39,7 @@ def update_item(
         target_list_id = updates.list_id
     if updates.recipient_id is not None and not crud.contact_usable_for_list(db, updates.recipient_id, target_list_id):
         raise HTTPException(status_code=404, detail="Contact not found")
-    return crud.update_item(db, access.item, updates)
+    return crud.update_item(db, access.item, updates, user)
 
 
 @router.post("/{item_id}/copy", response_model=schemas.CopyResult)

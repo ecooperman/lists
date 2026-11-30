@@ -342,11 +342,12 @@ def email_copy(
 def create_item(
     item: schemas.ItemCreate,
     member: models.ListMember = Depends(list_access(models.ROLE_EDIT)),
+    user: models.User = Depends(current_user),
     db: Session = Depends(get_db),
 ):
     if item.recipient_id is not None and not crud.contact_usable_for_list(db, item.recipient_id, member.list_id):
         raise HTTPException(status_code=404, detail="Contact not found")
-    return crud.create_item(db, member.list_id, item)
+    return crud.create_item(db, member.list_id, item, user)
 
 
 @router.put("/{list_id}/items/order", response_model=List[schemas.Item])
@@ -371,9 +372,10 @@ def preview_import(body: schemas.ItemImportRequest, member: models.ListMember = 
 def import_items(
     body: schemas.ItemImportRequest,
     member: models.ListMember = Depends(list_access(models.ROLE_EDIT)),
+    user: models.User = Depends(current_user),
     db: Session = Depends(get_db),
 ):
     names = parse_dash_list(body.text)
     if not names:
         raise HTTPException(status_code=400, detail="No items found - start each item on its own line with a dash")
-    return crud.create_items(db, member.list_id, names)
+    return crud.create_items(db, member.list_id, names, user)
