@@ -538,7 +538,10 @@ const ItemCard = (function () {
               ctx.reload();
               return;
             }
-            card.replaceWith(create(updated, ctx, { expanded: true }));
+            // Closed again, so it's plain the save went through.
+            const saved = create(updated, ctx);
+            card.replaceWith(saved);
+            if (Global.showSaved) Global.showSaved(saved);
             if (ctx.refreshTotals) ctx.refreshTotals();
           } catch (err) {
             Global.showMessage(err.message, "error");
