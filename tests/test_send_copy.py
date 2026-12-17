@@ -352,7 +352,7 @@ def test_a_failed_or_unconfigured_send_is_reported_and_doesnt_use_the_allowance(
 
     monkeypatch.setattr(notify, "send_email", broken)
     resp = email_list(alice, lst["id"])
-    assert resp.status_code == 502 and "secret" not in resp.text
+    assert resp.status_code == 503 and "secret" not in resp.text
     assert db.query(models.CopyEmail).count() == 0
 
 

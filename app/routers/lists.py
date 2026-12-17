@@ -331,7 +331,7 @@ def email_copy(
         sent = notify.send_email(to, subject, text, html=html, reply_to=user.email)
     except Exception as exc:  # noqa: BLE001 - the reason is the mail server's business, not the caller's
         log.warning("Emailing a copy failed: %s", notify.describe_failure(exc))
-        raise HTTPException(status_code=502, detail="The email couldn't be sent. Try again in a bit, or copy to the clipboard instead.")
+        raise HTTPException(status_code=503, detail="The email couldn't be sent. Try again in a bit, or copy to the clipboard instead.")
     if not sent:
         raise HTTPException(status_code=503, detail="Email isn't set up on this server. Copy to the clipboard instead.")
     crud.record_copy_email(db, user)
