@@ -917,6 +917,11 @@ html[data-ui="v2"] .list-tools > button {
   }
 }
 
+/* Stays hidden while the row has no address yet, also on touch screens (whose rule above sets display). */
+.link-open.hidden {
+  display: none;
+}
+
 /* The links editor needs the full row, not half of the two-column grid. */
 .item-fields .field-links {
   grid-column: 1 / -1;
